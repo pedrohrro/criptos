@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { parseBackup } from '../comum/backup.mjs';
+import { createBackup, parseBackup } from '../comum/backup.mjs';
+import { appendEntry, legacyPositions, readLedger } from '../comum/ledger.mjs';
 
 // Perfil isolado: não lê nem altera a carteira do Chrome usado pelo usuário.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../extensao/dist');
@@ -628,6 +629,29 @@ try {
   assert.ok(await page.locator('#backup-previous').isVisible());
   await noOverflow();
   report.recoveryCodeImportsWithPreviewAndKeepsPrevious = true;
+
+  // Importar arquivo: o popup abre a extensão numa aba (o seletor de arquivo fecha o popup) e o
+  // arquivo traz saldos E histórico.
+  const comLancamento = { 'position:BTC:quantity': '0,01', 'position:BTC:average': '400.000',
+    'position:XRP:quantity': '100', 'position:XRP:average': '10',
+    'position:XLM:quantity': '10.000', 'position:XLM:average': '0,91234567' };
+  comLancamento.ledgerV1 = appendEntry(readLedger(), legacyPositions(comLancamento),
+    { id: 'teste-arquivo-1', coin: 'XRP', type: 'buy', quantity: '50', total: '500', createdAt: Date.now() - 60_000 });
+  const arquivo = createBackup(comLancamento);
+  const [aba] = await Promise.all([context.waitForEvent('page'), page.locator('#backup-import').click()]);
+  assert.match(aba.url(), /popup\.html\?aba=backup$/);
+  await aba.locator('#backup-view').waitFor();
+  await aba.locator('#backup-file').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arquivo)) });
+  await aba.locator('#backup-preview').waitFor();
+  assert.match(await aba.locator('#backup-preview').textContent(), /1 lançamento\(s\)/);
+  assert.match(await aba.locator('#backup-XRP').textContent(), /150/);
+  await aba.locator('#backup-confirm').click();
+  await aba.locator('#overview').waitFor();
+  const depoisDoArquivo = await aba.evaluate(() => chrome.storage.local.get(null));
+  assert.equal(depoisDoArquivo.ledgerV1.entries.length, 1);
+  assert.equal(depoisDoArquivo.ledgerV1.entries[0].id, 'teste-arquivo-1');
+  assert.equal(depoisDoArquivo.beforeImportV1['position:XRP:quantity'], '100');
+  report.fileImportOpensTabAndKeepsHistory = true;
   assert.deepEqual(errors, []);
   report.errors = errors;
   await writeFile(join(artifacts, 'report.json'), JSON.stringify(report, null, 2));

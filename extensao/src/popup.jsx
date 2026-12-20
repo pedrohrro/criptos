@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MantineProvider, createTheme, Paper, Group, Stack, Text, Title, Button, TextInput, SegmentedControl, ThemeIcon, ActionIcon, FocusTrap, Tooltip } from '@mantine/core';
-import { ArrowLeft, Bitcoin, ChevronDown, Clock3, History, Plus, Trash2, Wallet, Download, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Bitcoin, ChevronDown, Clock3, History, Plus, Trash2, Wallet, Download, Upload, ShieldCheck } from 'lucide-react';
 import '@mantine/core/styles.css';
 import '@fontsource-variable/inter/index.css';
 import '../popup.css';
@@ -19,6 +19,10 @@ const theme = createTheme({
     TextInput: { defaultProps: { size: 'xs', radius: 'sm' } },
   },
 });
+// O seletor de arquivo fecha o popup do Chrome: para importar um backup, a extensão abre numa aba
+// (popup.html?aba=backup), onde o seletor funciona.
+const NA_ABA = new URLSearchParams(location.search).get('aba') === 'backup';
+if (NA_ABA) document.documentElement.classList.add('na-aba');
 const store = createPopupStore({ storage: armazenamento,
   textos: { salvo: 'Salvo só neste Chrome', rascunho: 'Rascunho salvo neste Chrome', reabrir: 'Reabra a extensão.' } });
 const actions = store.actions;
@@ -255,6 +259,7 @@ function Overview({ state }) {
 // Mesmo fluxo da Wallet web (criptos-web/src/popup.jsx): conferir antes de gravar,
 // e a carteira substituída fica disponível para exportar.
 function Backup({ state }) {
+  const input = useRef(null);
   const [recoveryCode, setRecoveryCode] = useState('');
   const preview = state.backupPreview;
   const amount = value => typeof value === 'number' ? value : parseAmount(value);
@@ -262,9 +267,16 @@ function Backup({ state }) {
     <ViewHeading id="backup-title" title="Backup da carteira" busy={state.busy} />
     <Paper p={14}>
       <Group gap={8} mb={8}><ShieldCheck size={17} /><Text fw={500} size="sm">Seus dados ficam neste Chrome</Text></Group>
-      <Text size="xs" c="dimmed" mb={12}>Exporte uma cópia para levar à Wallet do iPhone, ou cole o código de recuperação para trazer os saldos.</Text>
+      <Text size="xs" c="dimmed" mb={12}>Exporte uma cópia para levar ao app do iPhone. Para trazer a carteira de outro lugar, importe o arquivo de backup (saldos e histórico) ou cole o código de recuperação (só os saldos).</Text>
       <Stack gap={8}>
         <Button id="backup-export" variant="light" leftSection={<Download size={14} />} disabled={state.busy} onClick={() => actions.exportBackup()}>Exportar backup</Button>
+        <Button id="backup-import" variant="default" leftSection={<Upload size={14} />} disabled={state.busy}
+          onClick={() => {
+            if (NA_ABA) { input.current?.click(); return; }
+            void chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?aba=backup') });
+            window.close();
+          }}>Importar arquivo</Button>
+        <input ref={input} id="backup-file" type="file" accept=".json,application/json" hidden onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void actions.previewImport(file); }} />
         <TextInput id="recovery-code" label="Código de recuperação" placeholder="WLT1;BTC=…;XRP=…;XLM=…" value={recoveryCode}
           onChange={event => { setRecoveryCode(event.currentTarget.value); actions.cancelImport(); }} maxLength={512}
           autoComplete="off" spellCheck={false} disabled={state.busy} />
@@ -273,7 +285,8 @@ function Backup({ state }) {
       </Stack>
       {preview && <Paper id="backup-preview" mt={12} p={10} radius="sm" className="backup-preview">
         <Text fw={600} size="sm">Conferir antes de importar</Text>
-        <Text size="xs" c="dimmed" mt={4}>Este código recupera quantidades e preços médios como saldos iniciais. Não inclui o histórico antigo.</Text>
+        {preview.balancesOnly && <Text size="xs" c="dimmed" mt={4}>Este código recupera quantidades e preços médios como saldos iniciais. Não inclui o histórico antigo.</Text>}
+        <Text size="xs" c="dimmed" mt={4}>{preview.entries} lançamento(s){preview.exportedAt ? ` · ${fullTime.format(Date.parse(preview.exportedAt))}` : ''}</Text>
         {COINS.map(coin => <SummaryRow key={coin} label={coin} id={`backup-${coin}`}
           value={`${decimal.format(amount(preview.positions[coin].quantity) || 0)} · PM R$ ${decimal.format(amount(preview.positions[coin].average) || 0)}`} />)}
         <Text size="xs" mt={10}>A importação substitui a carteira deste Chrome. Uma cópia anterior ficará disponível aqui.</Text>
@@ -375,6 +388,10 @@ function LedgerHistory({ state }) {
 function App() {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const previousView = useRef(state.view);
+  const abriuBackup = useRef(false);
+  useEffect(() => {
+    if (NA_ABA && state.ready && !abriuBackup.current) { abriuBackup.current = true; actions.backup(); }
+  }, [state.ready]);
   useEffect(() => {
     window.scrollTo(0, 0);
     if (previousView.current !== state.view) {

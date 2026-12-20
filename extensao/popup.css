@@ -107,3 +107,7 @@ button:focus-visible { outline: 2px solid var(--mantine-color-blue-6); outline-o
 ::-webkit-scrollbar-thumb { background: var(--mantine-color-gray-4); border-radius: 5px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 .backup-preview .summary-line { font-size: 12px; }
+
+/* Aberta numa aba para importar um arquivo de backup (o popup fecha no seletor de arquivo). */
+html.na-aba { width: auto; }
+html.na-aba body { margin: 24px auto; max-height: none; }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cripto · BRL",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArAJmZfUkf6nfcDJoGyOKmvxsSbsiU72Bm+EOtwRhzS2/qQAVjJ5kgWY8EJwU1vO+WjfmLOFnn19JPasRSSS5Wu82eP2v3qi/I/FBfP2fZ0/hO9hTen3LeO2/6GvXQsGheY3tC6PuUyxUnVz7N/3Dag5jEhzsCyC2dm+ZCcg/cAM/covzOAaQVnI7DrY+xCvwEMtChTLwJsFh790uli56p8dqbxgWLjMcfiLuvKzsevCTqkrpUqytoYBycGlcjba7Q3X8KkOBCnqIuS+KlmtyxPK9RkCtXEsmhXGGlYwkWRY229RYsyEa89u7l/Ek/piMG23AaH4ssx9uSv783AUttwIDAQAB",
   "description": "BTC, XRP e XLM em reais, com sua carteira salva neste navegador.",
   "permissions": [

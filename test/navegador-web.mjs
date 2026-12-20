@@ -28,6 +28,17 @@ try {
       window.testMarketRequests = 0;
       const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine').get;
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => localStorage.getItem('__test-offline') === '1' ? false : online.call(navigator) });
+      // Simula o Safari do iPhone, que fecha a conexão do banco quando o app vai para segundo plano.
+      window.__fecharBanco = 0;
+      const transacao = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        if (window.__fecharBanco > 0) {
+          window.__fecharBanco--;
+          this.close();
+          throw new DOMException("Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.", 'InvalidStateError');
+        }
+        return transacao.apply(this, args);
+      };
       const nativeFetch = window.fetch.bind(window);
       window.WebSocket = class {
         static OPEN = 1;
@@ -89,8 +100,13 @@ try {
       await page.locator('#recovery-code').fill('WLT1;BTC=0,01@400000;XRP=100@10;XLM=10000@0,91234567');
       await page.locator('#recovery-preview').click(); await page.locator('#backup-preview').waitFor();
       await page.locator('#backup-cancel').click(); assert.equal((await data()).ledgerV1, undefined);
+      // Voltou da Câmera: a conexão está fechada na conferência e de novo na gravação.
+      await page.evaluate(() => { window.__fecharBanco = 1; });
       await page.locator('#recovery-preview').click(); await page.locator('#backup-preview').waitFor();
+      assert.equal(await page.evaluate(() => window.__fecharBanco), 0);
+      await page.evaluate(() => { window.__fecharBanco = 1; });
       await page.locator('#backup-confirm').click(); await page.locator('#overview').waitFor();
+      assert.equal(await page.evaluate(() => window.__fecharBanco), 0);
       assert.equal(await page.locator('#average-XLM').inputValue(), '0,91234567');
       assert.equal((await data()).ledgerV1.entries.length, 0);
       await backup();
@@ -213,7 +229,7 @@ try {
       assert.equal(await page.locator('#quantity-XRP').inputValue(), '51');
       assert.deepEqual(errors, []);
       report[engine] = { importExport: true, preservesPrecision: true, responsive: true, charts: true,
-        buySellDelete: true, draft: true, concurrentImportProtection: true, refreshOnResume: true, offlineShellAndTrades: true,
+        buySellDelete: true, draft: true, concurrentImportProtection: true, refreshOnResume: true, closedConnectionRecovers: true, offlineShellAndTrades: true,
         offlineStrategy: engine === 'webkit' ? 'origin-server-stopped' : 'network-offline', errors };
       console.log(engine, 'OK');
     } catch (error) {

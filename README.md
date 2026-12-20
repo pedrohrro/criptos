@@ -57,6 +57,10 @@ O `key` do manifesto fixa o ID da extensão: a carteira continua a mesma em qual
 ela for carregada. (Sem ele, o Chrome calcula o ID pelo caminho, e trocar de pasta virava outra
 extensão, com a carteira vazia.) Não apague nem troque o `key`.
 
+**Importar arquivo** abre a extensão numa aba (`popup.html?aba=backup`): o seletor de arquivo do
+Windows fecha o popup do Chrome no meio da escolha. Na aba, o arquivo de backup traz saldos e
+histórico; o código de recuperação traz só os saldos.
+
 ## PWA "Ponto" (iPhone)
 
 Endereço: **https://pedrohrro.github.io/criptos/**
