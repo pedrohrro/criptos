@@ -1,0 +1,25 @@
+# Dependências e o que o build gera
+node_modules/
+extensao/dist/
+web/dist/
+dist/
+
+# Nunca vão para o GitHub: carteira, saldos, backups e restos de publicação
+criptos-arquivo/
+*.zip
+artifacts/
+*backup*.json
+*saldo*
+*carteira*.json
+*recupera*
+.firebase/
+.firebaserc
+firebase.json
+firebase-debug*.log
+*.log
+.wrangler/
+.env*
+
+# Pastas antigas, até a migração terminar (não vão para o GitHub)
+/criptos/
+/criptos-web/
